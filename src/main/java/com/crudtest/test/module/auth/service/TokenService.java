@@ -9,8 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.UUID;
 
@@ -79,12 +78,14 @@ public class TokenService {
         }
     }
 
+    // Instantes absolutos: antes se interpretaba la hora local como -05:00,
+    // y en un servidor en otra zona horaria los tokens duraban horas de más
     private Instant getExpirationTime() {
-        return LocalDateTime.now().plusHours(1).toInstant(ZoneOffset.of("-05:00"));
+        return Instant.now().plus(1, ChronoUnit.HOURS);
     }
 
     public Instant getExpirationTimePartial() {
-        return LocalDateTime.now().plusMinutes(15).toInstant(ZoneOffset.of("-05:00"));
+        return Instant.now().plus(15, ChronoUnit.MINUTES);
     }
 
     private void validateUser(User user) {

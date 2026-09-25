@@ -35,7 +35,7 @@ public class PartialTokenService {
 
         String partialTokenString = tokenService.generatePartialToken(newUser);
         LocalDateTime localExpiration = LocalDateTime.ofInstant(tokenService.getExpirationTimePartial(),
-                ZoneId.of("-05:00"));
+                ZoneId.systemDefault());
 
         partialToken.setToken(partialTokenString);
         partialToken.setCreatedAt(LocalDateTime.now());
