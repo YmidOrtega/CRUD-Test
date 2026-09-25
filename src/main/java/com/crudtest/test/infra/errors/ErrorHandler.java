@@ -6,6 +6,7 @@ import com.crudtest.test.infra.errors.exceptions.TokenAlreadyUsedException;
 import com.crudtest.test.infra.errors.exceptions.TokenExpiredException;
 import com.crudtest.test.infra.errors.exceptions.UserNotFoundException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -41,5 +42,12 @@ public class ErrorHandler {
     @ExceptionHandler({InvalidTokenException.class, TokenAlreadyUsedException.class, TokenExpiredException.class})
     public ResponseEntity<String> handleTokenError(RuntimeException ex) {
         return ResponseEntity.status(401).body(ex.getMessage());
+    }
+
+    // Credenciales incorrectas o cuenta no activa: antes caía en el handler
+    // genérico y respondía 404
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<String> handleAuthentication(AuthenticationException ex) {
+        return ResponseEntity.status(401).body("Credenciales inválidas o cuenta no activa");
     }
 }

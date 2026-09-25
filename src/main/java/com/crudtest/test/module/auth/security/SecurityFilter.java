@@ -2,6 +2,7 @@ package com.crudtest.test.module.auth.security;
 
 import com.crudtest.test.infra.errors.exceptions.InvalidTokenException;
 import com.crudtest.test.module.auth.service.TokenService;
+import com.crudtest.test.module.user.model.User;
 import com.crudtest.test.module.user.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -30,12 +31,13 @@ public class SecurityFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String token = extractToken(request);
         if (token != null) {
-            // Solo un token de acceso válido autentica la petición. Un token
-            // parcial, expirado o manipulado deja la petición como anónima, y
-            // Spring Security la rechaza en cualquier ruta protegida.
+            // Solo un token de acceso válido de una cuenta activa autentica la
+            // petición. Un token parcial, expirado o manipulado (o una cuenta
+            // desactivada) deja la petición como anónima, y Spring Security la
+            // rechaza en cualquier ruta protegida.
             try {
                 String uuid = tokenService.getAccessSubject(token);
-                userRepository.findByUuid(uuid).ifPresent(user -> {
+                userRepository.findByUuid(uuid).filter(User::isEnabled).ifPresent(user -> {
                     var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 });

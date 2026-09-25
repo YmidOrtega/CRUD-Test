@@ -78,6 +78,8 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        // Solo una cuenta activa puede iniciar sesión o usar su token: un
+        // usuario PENDING tiene que completar el registro primero
+        return active && status == Status.ACTIVE;
     }
 }
