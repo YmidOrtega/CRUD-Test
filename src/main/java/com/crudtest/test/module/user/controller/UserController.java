@@ -17,6 +17,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -80,7 +82,9 @@ public class UserController {
 
     @PutMapping("/")
     @ResponseStatus(HttpStatus.OK)
-    public ResponseEntity<UserDefaultDTO> updateUser(@RequestBody UsernameChangeDTO usernameChangeDTO) {
+    public ResponseEntity<UserDefaultDTO> updateUser(@RequestBody UsernameChangeDTO usernameChangeDTO,
+                                                     @AuthenticationPrincipal User currentUser) {
+        requireSelfOrAdmin(currentUser, usernameChangeDTO.id());
         User user = userUpdateService.updateUsername(usernameChangeDTO);
         UserDefaultDTO userDefaultDTO = new UserDefaultDTO(
                 user.getUuid(),
@@ -93,7 +97,8 @@ public class UserController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
-    public ResponseEntity<User> deactivateUser(@PathVariable Long id) {
+    public ResponseEntity<User> deactivateUser(@PathVariable Long id, @AuthenticationPrincipal User currentUser) {
+        requireSelfOrAdmin(currentUser, id);
         userStatusService.userDeactivatedDTO(id);
         return ResponseEntity.noContent().build();
     }
@@ -102,5 +107,15 @@ public class UserController {
     public ResponseEntity<UserInformationDTO> userInformation(@PathVariable Long id) {
         UserInformationDTO userInformationDTO = userStatusService.userInformationDTO(id);
         return ResponseEntity.ok(userInformationDTO);
+    }
+
+    // El id viene del cliente: sin esta comprobación, cualquier usuario
+    // autenticado podía renombrar o desactivar la cuenta de otro
+    private void requireSelfOrAdmin(User currentUser, Long targetId) {
+        boolean isAdmin = currentUser.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        if (!isAdmin && !currentUser.getId().equals(targetId)) {
+            throw new AccessDeniedException("No puedes modificar la cuenta de otro usuario");
+        }
     }
 }

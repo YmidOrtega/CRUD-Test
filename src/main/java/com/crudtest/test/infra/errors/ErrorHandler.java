@@ -6,6 +6,7 @@ import com.crudtest.test.infra.errors.exceptions.TokenAlreadyUsedException;
 import com.crudtest.test.infra.errors.exceptions.TokenExpiredException;
 import com.crudtest.test.infra.errors.exceptions.UserNotFoundException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -49,5 +50,10 @@ public class ErrorHandler {
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<String> handleAuthentication(AuthenticationException ex) {
         return ResponseEntity.status(401).body("Credenciales inválidas o cuenta no activa");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<String> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(403).body(ex.getMessage());
     }
 }
