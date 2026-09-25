@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
+import java.util.Optional;
 
 @RestController
 @SecurityRequirement(name = "bearer-key")
@@ -48,7 +49,9 @@ public class UserController {
                                                        UriComponentsBuilder uriBuilder, HttpServletRequest request) {
 
         String ip = request.getRemoteAddr();
-        String userAgent = request.getHeader("User-Agent");
+        // user_agent es NOT NULL: sin este valor por defecto, un cliente que no
+        // envía la cabecera no podía registrarse
+        String userAgent = Optional.ofNullable(request.getHeader("User-Agent")).orElse("unknown");
         UserResponseDTO userResponseDTO = userRegistrationService.createUser(authUserDTO, ip, userAgent);
 
         URI uri = uriBuilder.path("/user/{uuid}").buildAndExpand(userResponseDTO.uuid()).toUri();
