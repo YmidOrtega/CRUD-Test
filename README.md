@@ -10,8 +10,10 @@
 
 ### 2. Autenticación y seguridad
 
-- **Autenticación JWT:** Emite tokens JWT firmados, tanto completos como parciales (para procesos de registro incompletos).
-- **Validación de token:** Verifica la validez y expiración de los tokens.
+- **Autenticación JWT:** Emite tokens JWT firmados de dos tipos (claim `typ`): de acceso (1 h) y parciales (15 min, solo para completar el registro).
+- **Validación de token:** Verifica firma, emisor, expiración y tipo. Un token parcial no autentica ninguna ruta protegida.
+- **Solo cuentas activas:** un usuario `PENDING` o desactivado no puede iniciar sesión ni usar un token emitido antes.
+- **Cada usuario modifica solo su cuenta:** renombrar o desactivar otra cuenta exige rol de administrador.
 - **CORS configurado:** Permite solicitudes desde `http://localhost:3000` y métodos `GET`, `POST`, `PUT`, `DELETE`.
 
 ### 3. Manejo de tokens parciales
@@ -21,7 +23,8 @@
 
 ### 4. Pruebas automatizadas
 
-- **Cobertura de repositorios:** Se incluyen pruebas para el repositorio de tokens parciales, cubriendo casos de éxito y fallos, garantizando la integridad del flujo de activación.
+- **Flujo de seguridad de punta a punta:** `SecurityFlowIntegrationTest` recorre registro, activación, login y desactivación contra MySQL real y comprueba cada garantía de la sección anterior.
+- **Cobertura de repositorios:** Se incluyen pruebas para el repositorio de tokens parciales, cubriendo casos de éxito y fallos.
 - **Configuración de entorno de pruebas:** Uso de perfiles y bases de datos específicas para testing, asegurando entornos aislados.
 
 ### 5. Arquitectura y tecnologías
@@ -29,7 +32,6 @@
 - **Spring Boot y Spring Data JPA**
 - **MapStruct para mapeos entre DTOs y entidades**
 - **JWT (JSON Web Token) para autenticación**
-- **Módulo preparado para integración con AI (Spring AI)**
 - **Transacciones y validaciones con anotaciones estándar de Spring**
 
 ## Estructura general del proyecto
@@ -46,7 +48,13 @@
    git clone https://github.com/YmidOrtega/CRUD-Test.git
    cd CRUD-Test
    ```
-2. **Configura tus variables de entorno** (si decides externalizar claves)
+2. **Configura tus variables de entorno**
+   ```bash
+   export DB_HOST=localhost:3306
+   export DB_MSQL_USERNAME=...
+   export DB_MSQL_PASSWORD=...
+   export JWT_SECRET=...   # mínimo 32 caracteres; sin ella la app no arranca
+   ```
 3. **Ejecuta la aplicación**
    ```bash
    ./mvnw spring-boot:run
@@ -58,20 +66,21 @@
 
 ## Uso de la API
 
-- **Registro de usuario:** `POST /users/register`
-- **Completar registro:** `POST /users/complete-registration`
-- **Obtener información usuario:** `GET /users/{id}`
-- **Desactivar usuario:** `PUT /users/{id}/deactivate`
-- **Autenticación y obtención de token:** `POST /auth/login`
+- **Registro de usuario:** `POST /register` → devuelve el token parcial
+- **Completar registro:** `POST /complete-registration` (con el token parcial)
+- **Autenticación y obtención de token:** `POST /login`
+- **Listar usuarios activos:** `GET /`
+- **Cambiar nombre de usuario:** `PUT /` (propia cuenta o admin)
+- **Obtener información de un usuario:** `GET /{id}` (admin)
+- **Desactivar usuario:** `DELETE /{id}` (propia cuenta o admin)
 
 ## Consideraciones de seguridad
 
-- La clave JWT actualmente está hardcodeada por simplicidad, pero se recomienda parametrizarla mediante variables de entorno para producción.
-- Los tokens parciales y definitivos tienen tiempos de expiración controlados y validaciones exhaustivas.
+- La clave JWT se lee de la variable de entorno `JWT_SECRET`; la aplicación no arranca sin ella.
+- Los tokens parciales son de un solo uso: se registran en base de datos y un bloqueo optimista (`@Version`) impide que dos peticiones simultáneas consuman el mismo token.
 
 ## Futuras extensiones
 
-- Integración completa con servicios de AI.
 - Internacionalización y ampliación de CORS.
 - Flujos avanzados de recuperación de contraseña y gestión de roles.
 
