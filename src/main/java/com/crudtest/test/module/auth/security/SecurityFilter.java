@@ -1,5 +1,6 @@
 package com.crudtest.test.module.auth.security;
 
+import com.crudtest.test.infra.errors.exceptions.InvalidTokenException;
 import com.crudtest.test.module.auth.service.TokenService;
 import com.crudtest.test.module.user.repository.UserRepository;
 import jakarta.servlet.FilterChain;
@@ -27,21 +28,20 @@ public class SecurityFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        try {
-            String token = extractToken(request);
-            if (token != null) {
-                String uuid = tokenService.getSubject(token);
-                var user = userRepository.findByUuid(uuid);
-                var auth = new UsernamePasswordAuthenticationToken(
-                        user,
-                        null,
-                        user.get().getAuthorities());
-                SecurityContextHolder.getContext().setAuthentication(auth);
+        String token = extractToken(request);
+        if (token != null) {
+            // Solo un token de acceso válido autentica la petición. Un token
+            // parcial, expirado o manipulado deja la petición como anónima, y
+            // Spring Security la rechaza en cualquier ruta protegida.
+            try {
+                String uuid = tokenService.getAccessSubject(token);
+                userRepository.findByUuid(uuid).ifPresent(user -> {
+                    var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                });
+            } catch (InvalidTokenException ignored) {
+                // petición anónima
             }
-
-        } catch (Exception e) {
-            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            return;
         }
         filterChain.doFilter(request, response);
     }

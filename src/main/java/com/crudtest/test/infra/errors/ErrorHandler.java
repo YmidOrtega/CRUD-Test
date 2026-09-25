@@ -1,6 +1,9 @@
 package com.crudtest.test.infra.errors;
 
 import com.crudtest.test.infra.errors.exceptions.InvalidStatusTransitionException;
+import com.crudtest.test.infra.errors.exceptions.InvalidTokenException;
+import com.crudtest.test.infra.errors.exceptions.TokenAlreadyUsedException;
+import com.crudtest.test.infra.errors.exceptions.TokenExpiredException;
 import com.crudtest.test.infra.errors.exceptions.UserNotFoundException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -33,5 +36,10 @@ public class ErrorHandler {
     @ExceptionHandler(InvalidStatusTransitionException.class)
     public ResponseEntity<String> handleInvalidStatusTransition(InvalidStatusTransitionException ex) {
         return ResponseEntity.status(400).body(ex.getMessage());
+    }
+
+    @ExceptionHandler({InvalidTokenException.class, TokenAlreadyUsedException.class, TokenExpiredException.class})
+    public ResponseEntity<String> handleTokenError(RuntimeException ex) {
+        return ResponseEntity.status(401).body(ex.getMessage());
     }
 }

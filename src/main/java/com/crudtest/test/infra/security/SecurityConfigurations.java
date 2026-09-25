@@ -33,6 +33,8 @@ public class SecurityConfigurations {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/register").permitAll()
+                        // Se autoriza con el token parcial, que valida el propio servicio
+                        .requestMatchers(HttpMethod.POST, "/complete-registration").permitAll()
                         .requestMatchers(HttpMethod.POST, "/ai").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/{id}").hasRole("ADMIN")

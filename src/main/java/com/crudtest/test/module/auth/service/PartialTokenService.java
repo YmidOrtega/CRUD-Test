@@ -50,7 +50,7 @@ public class PartialTokenService {
     public PartialTokens validateAndConsumeToken(User user, String token)
             throws TokenAlreadyUsedException, TokenExpiredException {
         String tokenNow = token.replace("Bearer ", "");
-        String uuid = tokenService.getSubject(tokenNow);
+        String uuid = tokenService.getPartialSubject(tokenNow);
         if (!user.getUuid().equals(uuid)) {
             throw new InvalidTokenException("El token no corresponde al usuario actual");
         }

@@ -87,10 +87,12 @@ public class UserRegistrationService {
     public UserDefaultDTO completeRegistration(@Valid UserProfileCompletionDTO userProfileCompletionDTO, String partialToken) throws TokenExpiredException, TokenAlreadyUsedException {
         User existingUser = getUserOrThrow(userProfileCompletionDTO.uuid());
 
+        // Primero el token: un segundo intento con el mismo token debe fallar
+        // por token usado, no por la transición de estado
+        partialTokenService.validateAndConsumeToken(existingUser, partialToken);
         if (!StatusTransitionValidator.canTransition(existingUser.getStatus(), Status.ACTIVE)) {
             throw new InvalidStatusTransitionException("Transición de estado no permitida de " + existingUser.getStatus() + " a " + Status.ACTIVE);
         }
-        partialTokenService.validateAndConsumeToken(existingUser, partialToken);
         userProfileCompletionMapper.updateUserFromDTO(userProfileCompletionDTO, existingUser);
         existingUser.setStatus(Status.ACTIVE);
         userRepository.save(existingUser);

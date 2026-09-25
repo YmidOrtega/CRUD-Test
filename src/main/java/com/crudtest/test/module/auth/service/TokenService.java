@@ -3,7 +3,9 @@ package com.crudtest.test.module.auth.service;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTCreationException;
+import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.crudtest.test.infra.errors.exceptions.InvalidTokenException;
 import com.crudtest.test.module.user.model.User;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,9 @@ public class TokenService {
 
     private static final String ISSUER = "Ymid";
     private static final int MIN_SECRET_LENGTH = 32;
+    private static final String TYPE_CLAIM = "typ";
+    private static final String ACCESS = "access";
+    private static final String PARTIAL = "partial";
 
     private final Algorithm algorithm;
 
@@ -39,6 +44,7 @@ public class TokenService {
                     .withIssuedAt(new Date())
                     .withSubject(user.getUuid())
                     .withIssuedAt(new Date())
+                    .withClaim(TYPE_CLAIM, ACCESS)
                     .withExpiresAt(getExpirationTime())
                     .withJWTId(UUID.randomUUID().toString())
                     .sign(algorithm);
@@ -47,17 +53,29 @@ public class TokenService {
         }
     }
 
-    // verificacion del token si es valido
-    public String getSubject(String token) {
+    // Subject de un token de acceso: el único tipo que autentica peticiones
+    public String getAccessSubject(String token) {
+        return verify(token, ACCESS);
+    }
+
+    // Subject de un token parcial: solo sirve para completar el registro
+    public String getPartialSubject(String token) {
+        return verify(token, PARTIAL);
+    }
+
+    // La firma no basta: el claim de tipo impide usar un token parcial como
+    // token de acceso (antes eran intercambiables)
+    private String verify(String token, String expectedType) {
         try {
             DecodedJWT jwt = JWT.require(algorithm)
                     .withIssuer(ISSUER)
+                    .withClaim(TYPE_CLAIM, expectedType)
                     .acceptLeeway(10)
                     .build()
                     .verify(token);
             return jwt.getSubject();
-        } catch (Exception e) {
-            throw new RuntimeException("Token inválido o expirado", e);
+        } catch (JWTVerificationException e) {
+            throw new InvalidTokenException("Token inválido o expirado");
         }
     }
 
@@ -70,6 +88,7 @@ public class TokenService {
                     .withIssuedAt(new Date())
                     .withSubject(user.getUuid())
                     .withIssuedAt(new Date())
+                    .withClaim(TYPE_CLAIM, PARTIAL)
                     .withExpiresAt(getExpirationTimePartial())
                     .withJWTId(UUID.randomUUID().toString())
                     .sign(algorithm);
