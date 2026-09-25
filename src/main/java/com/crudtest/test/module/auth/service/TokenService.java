@@ -5,6 +5,7 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTCreationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.crudtest.test.module.user.model.User;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -17,9 +18,18 @@ import java.util.UUID;
 public class TokenService {
 
     private static final String ISSUER = "Ymid";
-    private static final String SECRET_KEY = "mi-clave-super-secreta-para-firmar-jwt"; // no quiero usar una variable de entorno por ahora
+    private static final int MIN_SECRET_LENGTH = 32;
 
-    private static final Algorithm ALGORITHM = Algorithm.HMAC256(SECRET_KEY);
+    private final Algorithm algorithm;
+
+    // El secreto llega por la variable de entorno JWT_SECRET; sin él (o si es
+    // corto) la aplicación no arranca, en vez de firmar con una clave débil.
+    public TokenService(@Value("${api.security.token.secret}") String secret) {
+        if (secret == null || secret.length() < MIN_SECRET_LENGTH) {
+            throw new IllegalStateException("JWT_SECRET debe tener al menos " + MIN_SECRET_LENGTH + " caracteres");
+        }
+        this.algorithm = Algorithm.HMAC256(secret);
+    }
 
     // token de usuario
     public String generateToken(User user) {
@@ -32,7 +42,7 @@ public class TokenService {
                     .withIssuedAt(new Date())
                     .withExpiresAt(getExpirationTime())
                     .withJWTId(UUID.randomUUID().toString())
-                    .sign(ALGORITHM);
+                    .sign(algorithm);
         } catch (JWTCreationException e) {
             throw new RuntimeException("Error al generar el token", e);
         }
@@ -41,7 +51,7 @@ public class TokenService {
     // verificacion del token si es valido
     public String getSubject(String token) {
         try {
-            DecodedJWT jwt = JWT.require(ALGORITHM)
+            DecodedJWT jwt = JWT.require(algorithm)
                     .withIssuer(ISSUER)
                     .acceptLeeway(10)
                     .build()
@@ -63,7 +73,7 @@ public class TokenService {
                     .withIssuedAt(new Date())
                     .withExpiresAt(getExpirationTimePartial())
                     .withJWTId(UUID.randomUUID().toString())
-                    .sign(ALGORITHM);
+                    .sign(algorithm);
         } catch (JWTCreationException e) {
             throw new RuntimeException("Error al generar el token", e);
         }
