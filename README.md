@@ -1,89 +1,104 @@
 # CRUD-Test
 
-## Características principales
+**My first solo backend project: a user API on MySQL with JWT authentication, written without AI.** I
+came back to it later and found that the sign-up token unlocked the whole API. This README is the API as it
+works today, the flaws I found, and the test that proves each one is gone.
 
-### 1. Registro y gestión de usuarios
+> A learning project. The business logic is simple on purpose: the goal was to see how a real database,
+> versioned migrations and token authentication fit together.
 
-- **Registro de usuario:** Permite crear usuarios nuevos utilizando un DTO de autenticación, asignando roles y planes por defecto.
-- **Completar registro:** Los usuarios pueden completar su perfil posteriormente, pasando de estado `PENDING` a `ACTIVE`, utilizando un flujo de token parcial que expira en 15 minutos.
-- **Manejo de estados:** Implementa validaciones para la transición de estados y desactivación de usuarios.
+## What I found, and how I know it is fixed
 
-### 2. Autenticación y seguridad
+Revisiting it with more experience, comparing what the API promised with what it did:
 
-- **Autenticación JWT:** Emite tokens JWT firmados de dos tipos (claim `typ`): de acceso (1 h) y parciales (15 min, solo para completar el registro).
-- **Validación de token:** Verifica firma, emisor, expiración y tipo. Un token parcial no autentica ninguna ruta protegida.
-- **Solo cuentas activas:** un usuario `PENDING` o desactivado no puede iniciar sesión ni usar un token emitido antes.
-- **Cada usuario modifica solo su cuenta:** renombrar o desactivar otra cuenta exige rol de administrador.
-- **CORS configurado:** Permite solicitudes desde `http://localhost:3000` y métodos `GET`, `POST`, `PUT`, `DELETE`.
+| Flaw | Fix |
+|---|---|
+| The partial (sign-up) token and the access token were the same JWT: same signature, issuer and user, only the expiry differed. The sign-up token opened the whole API for 15 minutes | Every token carries its type in a `typ` claim (`access` or `partial`), and checking it is part of validating the token. The security filter only accepts access tokens |
+| A `PENDING` account could log in without finishing its sign-up | Only an `ACTIVE` account authenticates, at login and on every request with an earlier token |
+| Any signed-in user could deactivate or rename another account by changing the id | Renaming or deactivating an account requires being its owner or an admin |
+| The signing secret was written in the code, in a public repository | It comes from `JWT_SECRET`, and the application does not start without it (32 characters or more) |
+| On a fresh database, sign-up always failed: no migration created the default plan every user gets | A migration creates it |
+| Token expiry assumed the -05:00 zone; on a server elsewhere, tokens lived hours too long | Expiry is computed in UTC |
 
-### 3. Manejo de tokens parciales
+[`SecurityFlowIntegrationTest`](src/test/java/com/crudtest/test/module/auth/SecurityFlowIntegrationTest.java)
+walks the whole flow against a real MySQL (sign-up, activation, login, deactivation) with one case per
+guarantee. To check that it catches the flaws, I also ran it against the original code: **5 of its 6 cases
+failed**. With the fixes, all 6 pass.
 
-- **Flujo seguro para nuevos registros:** Los nuevos usuarios reciben un token parcial de corta duración que debe ser validado y consumido antes de activar su cuenta.
-- **Prevención de uso múltiple:** Los tokens parciales son de un solo uso y se eliminan/invalidan si expiran o se usan.
+What was already right: consuming a partial token uses optimistic locking (`@Version`), so two concurrent
+requests with the same token cannot activate an account twice; a monthly job deletes used and expired
+partial tokens; and the schema evolved through 17 Flyway migrations.
 
-### 4. Pruebas automatizadas
+**Still open:** the error handler turns any unexpected exception into a 404, and Hibernate still runs
+`ddl-auto=update` next to Flyway.
 
-- **Flujo de seguridad de punta a punta:** `SecurityFlowIntegrationTest` recorre registro, activación, login y desactivación contra MySQL real y comprueba cada garantía de la sección anterior.
-- **Cobertura de repositorios:** Se incluyen pruebas para el repositorio de tokens parciales, cubriendo casos de éxito y fallos.
-- **Configuración de entorno de pruebas:** Uso de perfiles y bases de datos específicas para testing, asegurando entornos aislados.
+## How sign-up works
 
-### 5. Arquitectura y tecnologías
+1. `POST /register` with email and password creates the account as `PENDING` and returns a partial token
+   that lives 15 minutes and is good for one thing: completing the profile.
+2. `POST /complete-registration` with that token fills in the profile, consumes the token and moves the
+   account to `ACTIVE`.
+3. `POST /login` returns an access token that lives one hour.
 
-- **Spring Boot y Spring Data JPA**
-- **MapStruct para mapeos entre DTOs y entidades**
-- **JWT (JSON Web Token) para autenticación**
-- **Transacciones y validaciones con anotaciones estándar de Spring**
+Account states follow a five-state machine (`PENDING`, `ACTIVE`, `INACTIVE`, `SUSPENDED`, `DELETED`) that
+allows only certain transitions; a deleted account never comes back.
 
-## Estructura general del proyecto
+| Endpoint | Who |
+|---|---|
+| `POST /register` | anyone; returns the partial token |
+| `POST /complete-registration` | holder of a partial token |
+| `POST /login` | an `ACTIVE` account |
+| `GET /` | signed in; lists active users |
+| `PUT /` | the account's owner or an admin; renames it |
+| `GET /{id}` | admin |
+| `DELETE /{id}` | the account's owner or an admin; deactivates it |
 
-- `module/auth/`: Servicios y utilidades para generación y validación de tokens.
-- `module/user/`: Lógica de negocio para registro, cambio de estado, y gestión de usuarios.
-- `infra/security/`: Configuración de seguridad y CORS.
-- `test/`: Pruebas unitarias y de integración para los módulos críticos.
+## Run it
 
-## Instalación y ejecución
+Java 21 and a MySQL server:
 
-1. **Clona el repositorio**
-   ```bash
-   git clone https://github.com/YmidOrtega/CRUD-Test.git
-   cd CRUD-Test
-   ```
-2. **Configura tus variables de entorno**
-   ```bash
-   export DB_HOST=localhost:3306
-   export DB_MSQL_USERNAME=...
-   export DB_MSQL_PASSWORD=...
-   export JWT_SECRET=...   # mínimo 32 caracteres; sin ella la app no arranca
-   ```
-3. **Ejecuta la aplicación**
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-4. **Ejecuta pruebas**
-   ```bash
-   ./mvnw test
-   ```
+```bash
+git clone https://github.com/YmidOrtega/CRUD-Test.git
+cd CRUD-Test
+export DB_HOST=localhost:3306
+export DB_MSQL_USERNAME=...
+export DB_MSQL_PASSWORD=...
+export JWT_SECRET=...        # 32 characters or more, or the app refuses to start
+./mvnw spring-boot:run
+```
 
-## Uso de la API
+Flyway builds the schema in the `YmidDB` database.
 
-- **Registro de usuario:** `POST /register` → devuelve el token parcial
-- **Completar registro:** `POST /complete-registration` (con el token parcial)
-- **Autenticación y obtención de token:** `POST /login`
-- **Listar usuarios activos:** `GET /`
-- **Cambiar nombre de usuario:** `PUT /` (propia cuenta o admin)
-- **Obtener información de un usuario:** `GET /{id}` (admin)
-- **Desactivar usuario:** `DELETE /{id}` (propia cuenta o admin)
+## Testing
 
-## Consideraciones de seguridad
+```bash
+./mvnw test
+```
 
-- La clave JWT se lee de la variable de entorno `JWT_SECRET`; la aplicación no arranca sin ella.
-- Los tokens parciales son de un solo uso: se registran en base de datos y un bloqueo optimista (`@Version`) impide que dos peticiones simultáneas consuman el mismo token.
+The tests run on the `test` profile against a separate `YmidDB_Test` database on the same `DB_HOST`, with
+a test-only signing secret. Besides the security flow, they cover the partial token repository and the user
+controller.
 
-## Futuras extensiones
+## Project layout
 
-- Internacionalización y ampliación de CORS.
-- Flujos avanzados de recuperación de contraseña y gestión de roles.
+```
+src/main/java/com/crudtest/test/
+├── module/auth/     JWT issuing and validation, partial tokens, login
+├── module/user/     Sign-up, profile, state machine, user endpoints
+├── module/plan/     The plan every user is assigned
+└── infra/           Security filter chain, error handling, OpenAPI
+src/main/resources/db/migration/   Flyway migrations
+```
+
+Spring Boot 3.4, Spring Security, Spring Data JPA, MapStruct, Auth0 java-jwt, MySQL and Flyway.
 
 ---
 
-Desarrollado por [Ymid Ortega](https://github.com/YmidOrtega)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/engine-plate-dark.svg" />
+  <img src="docs/img/engine-plate-light.svg" alt="Engine plate: CRUD-Test, handbuilt by Ymid Ortega, Spring Boot 3.4, MySQL and Flyway, JWT, since 2025. Its serial number lists the six guarantees of SecurityFlowIntegrationTest, five of which failed on the original code" width="880" />
+</picture>
+
+<sub>The serial number is the six guarantees of
+[`SecurityFlowIntegrationTest`](src/test/java/com/crudtest/test/module/auth/SecurityFlowIntegrationTest.java),
+one test each. Five of them failed on the code I first wrote. By [Ymid Ortega](https://github.com/YmidOrtega).</sub>

@@ -1,0 +1,12 @@
+{
+  "kind": "engine",
+  "out": "engine-plate",
+  "name": "CRUD-Test",
+  "spec": "SPRING BOOT 3.4  ·  MYSQL + FLYWAY  ·  JWT  ·  SINCE 2025",
+  "serial_label": "SERIAL  ·  SecurityFlowIntegrationTest  ·  6 GUARANTEES  ·  5 RED ON THE ORIGINAL CODE",
+  "serial_text": [
+    "a partial token opens no protected route  ·  a PENDING account cannot log in",
+    "a partial token completes sign-up once  ·  an access token cannot complete sign-up",
+    "an active account gets in with its access token  ·  only the owner deactivates, and the token dies"
+  ]
+}
