@@ -95,10 +95,11 @@ Spring Boot 3.4, Spring Security, Spring Data JPA, MapStruct, Auth0 java-jwt, My
 ---
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/engine-plate-dark.svg" />
-  <img src="docs/img/engine-plate-light.svg" alt="Engine plate: CRUD-Test, handbuilt by Ymid Ortega, Spring Boot 3.4, MySQL and Flyway, JWT, since 2025. Its serial number lists the six guarantees of SecurityFlowIntegrationTest, five of which failed on the original code" width="880" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/seal-dark.svg" />
+  <img src="docs/img/seal-light.svg" alt="Seal: CRUD-Test, handbuilt by Ymid, Spring Boot 3.4, MySQL and Flyway, JWT, since 2025. Its serial number lists the six guarantees of SecurityFlowIntegrationTest, five of which failed on the original code" width="880" />
 </picture>
 
 <sub>The serial number is the six guarantees of
 [`SecurityFlowIntegrationTest`](src/test/java/com/crudtest/test/module/auth/SecurityFlowIntegrationTest.java),
-one test each. Five of them failed on the code I first wrote. By [Ymid Ortega](https://github.com/YmidOrtega).</sub>
+one test each. Five of them failed on the code I first wrote.
+Each long tick of the ring is one of them. By [Ymid Ortega](https://github.com/YmidOrtega).</sub>
