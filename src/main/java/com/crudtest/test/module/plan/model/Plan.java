@@ -1,5 +1,7 @@
 package com.crudtest.test.module.plan.model;
 
+import java.math.BigDecimal;
+import jakarta.validation.constraints.PositiveOrZero;
 import com.crudtest.test.module.user.model.User;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -25,8 +27,8 @@ public class Plan {
     @NotBlank
     private String name;
     private String description;
-    @Positive
-    private Double price;
+    @PositiveOrZero // el plan por defecto es gratis
+    private BigDecimal price;
     private String benefits;
     @Column (name = "screen_limit")
     @Positive
