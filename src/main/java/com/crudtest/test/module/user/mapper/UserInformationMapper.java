@@ -10,7 +10,8 @@ import org.mapstruct.Mappings;
 public interface UserInformationMapper {
     @Mappings({
             @Mapping(source = "planId.name", target = "plan"),
-            @Mapping(source = "roleId.name", target = "role")
+            @Mapping(source = "roleId.name", target = "role"),
+            @Mapping(source = "profileName", target = "username")
     })
     UserInformationDTO toUserInformationDTO(User user);
 

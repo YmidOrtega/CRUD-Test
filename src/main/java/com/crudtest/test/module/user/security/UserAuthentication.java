@@ -18,7 +18,8 @@ public class UserAuthentication implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String email)  throws UsernameNotFoundException {
 
-        return userRepository.findByEmail(email);
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("Cuenta no encontrada"));
 
     }
 

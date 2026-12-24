@@ -24,21 +24,20 @@ public class UserStatusService {
 
     private User getUserOrThrow(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new UserNotFoundException("El usuario no existe con el uuid: " + id));
+                .orElseThrow(() -> new UserNotFoundException("El usuario no existe con el id: " + id));
     }
 
     @Transactional
-    public UserDeactivatedDTO userDeactivatedDTO(Long id) {
+    public void deactivate(Long id) {
         User user = getUserOrThrow(id);
         user.setActive(false);
         userRepository.save(user);
-        return new UserDeactivatedDTO();
     }
 
     public UserInformationDTO userInformationDTO(Long id) {
         User user = getUserOrThrow(id);
         if (!user.isActive()) {
-            return null;
+            throw new UserNotFoundException("El usuario no existe con el id: " + id);
         }
         return userInformationMapper.toUserInformationDTO(user);
     }
