@@ -20,7 +20,6 @@ import com.crudtest.test.module.user.model.User;
 import com.crudtest.test.module.user.repository.RoleRepository;
 import com.crudtest.test.module.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
-import jakarta.validation.Valid;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -55,7 +54,7 @@ public class UserRegistrationService {
     }
 
     @Transactional
-    public UserResponseDTO createUser(@Valid AuthUserDTO authUserDTO, String ipAddress, String userAgent) {
+    public UserResponseDTO createUser(AuthUserDTO authUserDTO, String ipAddress, String userAgent) {
         long planDefaultId = 1L;
         Plan planDefault = planRepository.findById(planDefaultId).orElseThrow(() -> new RuntimeException("Plan not found"));
         long roleDefaultId = 1L;
@@ -78,13 +77,13 @@ public class UserRegistrationService {
         return new UserResponseDTO(
                 newUser.getUuid(),
                 newUser.getPlanId().getName(),
-                newUser.getUsername(),
+                newUser.getEmail(),
                 partialToken.getToken()
         );
     }
 
     @Transactional
-    public UserDefaultDTO completeRegistration(@Valid UserProfileCompletionDTO userProfileCompletionDTO, String partialToken) throws TokenExpiredException, TokenAlreadyUsedException {
+    public UserDefaultDTO completeRegistration(UserProfileCompletionDTO userProfileCompletionDTO, String partialToken) throws TokenExpiredException, TokenAlreadyUsedException {
         User existingUser = getUserOrThrow(userProfileCompletionDTO.uuid());
 
         // Primero el token: un segundo intento con el mismo token debe fallar
@@ -100,7 +99,7 @@ public class UserRegistrationService {
         return new UserDefaultDTO(
                 existingUser.getUuid(),
                 existingUser.getPlanId().getName(),
-                existingUser.getUsername(),
+                existingUser.getProfileName(),
                 existingUser.getRoleId().getName());
     }
 }

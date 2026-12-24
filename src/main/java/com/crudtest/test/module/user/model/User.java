@@ -51,9 +51,15 @@ public class User implements UserDetails {
         return List.of(new SimpleGrantedAuthority(roleId.getName()));
     }
 
+    // Para Spring Security el identificador es el correo. El nombre que ven los
+    // demás es getProfileName(): confundirlos publicaba el correo de todos.
     @Override
     public String getUsername() {
         return email;
+    }
+
+    public String getProfileName() {
+        return username;
     }
 
     @Override

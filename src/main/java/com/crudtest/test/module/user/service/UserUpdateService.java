@@ -1,11 +1,11 @@
 package com.crudtest.test.module.user.service;
 
+import com.crudtest.test.infra.errors.exceptions.ConflictException;
 import com.crudtest.test.infra.errors.exceptions.UserNotFoundException;
 import com.crudtest.test.module.user.dto.UsernameChangeDTO;
 import com.crudtest.test.module.user.model.User;
 import com.crudtest.test.module.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
-import jakarta.validation.Valid;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -23,13 +23,13 @@ public class UserUpdateService {
     }
 
     @Transactional
-    public User updateUsername(@Valid UsernameChangeDTO usernameChangeDTO) {
+    public User updateUsername(UsernameChangeDTO usernameChangeDTO) {
         User user = getUserOrThrow(usernameChangeDTO.id());
-        if (user.getUsername().equals(usernameChangeDTO.username())) {
-            throw new IllegalArgumentException("The new username is the same as the current one");
+        if (usernameChangeDTO.username().equals(user.getProfileName())) {
+            throw new ConflictException("Ese ya es tu nombre de usuario");
         }
         if (userRepository.existsByUsername(usernameChangeDTO.username())) {
-            throw new IllegalArgumentException("The username already exists");
+            throw new ConflictException("Ese nombre de usuario ya existe");
         }
         user.setUsername(usernameChangeDTO.username());
         return userRepository.save(user);
