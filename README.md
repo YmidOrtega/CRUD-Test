@@ -27,10 +27,30 @@ failed**. With the fixes, all 6 pass.
 
 What was already right: consuming a partial token uses optimistic locking (`@Version`), so two concurrent
 requests with the same token cannot activate an account twice; a monthly job deletes used and expired
-partial tokens; and the schema evolved through 17 Flyway migrations.
+partial tokens; and the schema evolved through 18 Flyway migrations.
 
-**Still open:** the error handler turns any unexpected exception into a 404, and Hibernate still runs
-`ddl-auto=update` next to Flyway.
+### The second look
+
+The first round fixed who gets in. A later audit, attacking the running API, asked what one account can learn
+about another:
+
+| Flaw | Fix |
+|---|---|
+| `GET /` showed every user's email and role to anyone signed in: `getUsername()` returns the email, because that is the login name for Spring Security | The list returns the uuid and the profile name, nothing else |
+| `GET /?sort=phoneNumber` sorted by a hidden field, so comparing positions revealed another user's phone in about 31 steps | The order is fixed; the client only picks the page |
+| Unlimited login attempts, and one-letter passwords | 5 failures per account and address in 15 minutes, then `429` with `Retry-After`; passwords from 10 characters to 72 bytes, all that BCrypt reads |
+| A login took 65 ms for a real account and 5 ms for a missing one | The same hashing work either way: 66 and 63 ms |
+| Renaming accepted an empty name or `<script>` | The rule was already written; nothing was running it |
+| `HEAD /{id}` skipped the admin rule written for `GET`, and an admin could deactivate a super admin | The rule sits on the method, not on the verb, and rank is checked |
+| A repeated email, broken JSON and any unexpected error all answered 404 | 409, 400 and 500, and the last one reaches the log |
+| Hibernate edited the schema next to Flyway, and had turned the plan price into a `double` | Flyway owns the schema, Hibernate only validates it, and the price is a `DECIMAL` again |
+
+[`AccountPrivacyIntegrationTest`](src/test/java/com/crudtest/test/module/user/AccountPrivacyIntegrationTest.java)
+covers the first seven. On the code before this round, **all 11 of its cases failed**.
+
+**Still open:** there is no email verification, so sign-up reveals whether an address is taken (at most 20 tries
+an hour per address), and anyone can reserve an email that is not theirs. The attempt counters live in memory: they
+serve one instance and reset with it.
 
 ## How sign-up works
 
@@ -48,7 +68,7 @@ allows only certain transitions; a deleted account never comes back.
 | `POST /register` | anyone; returns the partial token |
 | `POST /complete-registration` | holder of a partial token |
 | `POST /login` | an `ACTIVE` account |
-| `GET /` | signed in; lists active users |
+| `GET /` | signed in; lists active users by name |
 | `PUT /` | the account's owner or an admin; renames it |
 | `GET /{id}` | admin |
 | `DELETE /{id}` | the account's owner or an admin; deactivates it |
@@ -76,27 +96,27 @@ Flyway builds the schema in the `YmidDB` database.
 ```
 
 The tests run on the `test` profile against a separate `YmidDB_Test` database on the same `DB_HOST`, with
-a test-only signing secret. Besides the security flow, they cover the partial token repository and the user
-controller.
+a test-only signing secret. Besides the two security suites, they cover the partial token repository and the
+user controller.
 
 ## Project layout
 
 ```
 src/main/java/com/crudtest/test/
-├── module/auth/     JWT issuing and validation, partial tokens, login
+├── module/auth/     JWT issuing and validation, partial tokens, login and its attempt limit
 ├── module/user/     Sign-up, profile, state machine, user endpoints
 ├── module/plan/     The plan every user is assigned
 └── infra/           Security filter chain, error handling, OpenAPI
 src/main/resources/db/migration/   Flyway migrations
 ```
 
-Spring Boot 3.4, Spring Security, Spring Data JPA, MapStruct, Auth0 java-jwt, MySQL and Flyway.
+Spring Boot 4.2, Spring Security, Spring Data JPA, MapStruct, Auth0 java-jwt, MySQL and Flyway.
 
 ---
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/seal-dark.svg" />
-  <img src="docs/img/seal-light.svg" alt="Seal: CRUD-Test, handbuilt by Ymid, Spring Boot 3.4, MySQL and Flyway, JWT, since 2025. Its serial number lists the six guarantees of SecurityFlowIntegrationTest, five of which failed on the original code" width="880" />
+  <img src="docs/img/seal-light.svg" alt="Seal: CRUD-Test, handbuilt by Ymid, Spring Boot 4.2, MySQL and Flyway, JWT, since 2025. Its serial number lists the six guarantees of SecurityFlowIntegrationTest, five of which failed on the original code" width="880" />
 </picture>
 
 <sub>The serial number is the six guarantees of
